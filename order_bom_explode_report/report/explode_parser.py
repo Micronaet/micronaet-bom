@@ -224,7 +224,7 @@ class MrpProduction(orm.Model):
                 product: browse of current half worked
                 remain: OC remain to deliver / produce
                 mt: q. from BOM
-                hw_purchased: purchesed available hw
+                hw_purchased: purchased available hw
             """
             hw_fabric = data[9]
             # No more used (calculated during report):
@@ -298,9 +298,9 @@ class MrpProduction(orm.Model):
         # Add HW line part for purchased:
         hw_purchased = {}
 
-        # ---------------------------------------------------------------------
+        # --------------------------------------------------------------------------------------------------------------
         # XLS Log file:
-        # ---------------------------------------------------------------------
+        # --------------------------------------------------------------------------------------------------------------
         now = '%s' % datetime.now()
         xls_log = '/home/administrator/photo/log/report_explode_%s_%s.xlsx' % (
             mp_mode, now.replace('/', '_').replace(':', '.'))
@@ -393,7 +393,7 @@ class MrpProduction(orm.Model):
                     )
             f_log_fabric.close()
 
-        # Get product BOM dynamic lines (from active order):
+        # Get product BOM dynamic lines (from active open order):
         product_data = sale_pool.get_component_in_product_order_open(cr, uid, context=context)
         product_proxy = product_data['product']
 
@@ -416,9 +416,9 @@ class MrpProduction(orm.Model):
                     _logger.warning('Placeholder product jumped: %s' % item.product_id.default_code)
                     continue
 
-                # -------------------------------------------------------------
+                # ------------------------------------------------------------------------------------------------------
                 # Filter:
-                # -------------------------------------------------------------
+                # ------------------------------------------------------------------------------------------------------
                 # NOTE: Filter category always in hw not component!
                 if with_type_ids and item.category_id.type_id.id not in with_type_ids:
                     continue  # Jump not in category selected
@@ -480,9 +480,9 @@ class MrpProduction(orm.Model):
         for code in y_axis.keys():
             write_xls_line('extra', (code, ))
 
-        # =====================================================================
+        # ==============================================================================================================
         # Get parameters for search:
-        # =====================================================================
+        # ==============================================================================================================
         company_ids = company_pool.search(cr, uid, [])
         company_proxy = company_pool.browse(cr, uid, company_ids)[0]
 
@@ -510,9 +510,9 @@ class MrpProduction(orm.Model):
             'Exclude partner list: %s' % (exclude_partner_ids, ),
             ))
 
-        # =====================================================================
+        # ==============================================================================================================
         # 1. LOAD PICKING (CUSTOMER ORDER AND PICK IN)
-        # =====================================================================
+        # ==============================================================================================================
         block = 'OF, BF, CL, CL prod., CL lav., CL inv.'
         # Keep exclude_partner_ids for CL production exclusion?
         # XXX Note: first for creation of new elements if not present in OC
@@ -576,8 +576,7 @@ class MrpProduction(orm.Model):
                 # Order not current delivered:
                 if line.state == 'assigned':  # virtual
                     # USE deadline data in the period:
-                    if date_expected > period_to or \
-                            date_expected < period_from:  # extra range
+                    if date_expected > period_to or date_expected < period_from:  # extra range
                         write_xls_line('move', (
                             block, 'NOT USED', pick.name, pick.origin,
                             date_expected, '',  # POS
@@ -633,9 +632,9 @@ class MrpProduction(orm.Model):
                         ))
                     continue
 
-        # =====================================================================
+        # ==============================================================================================================
         # UNLOAD PICKING (CUSTOMER ORDER PICK OUT) DIRECT SALE OF COMPONENT
-        # =====================================================================
+        # ==============================================================================================================
         # TODO manage inventory_id > stock.inventory for manual correction
         block = 'BC PICK OUT'  # Direct sale of half-processed
         # XXX Note: no unload MM during BC (only production)
@@ -690,9 +689,9 @@ class MrpProduction(orm.Model):
                         ))
                     continue
 
-        # =====================================================================
+        # ==============================================================================================================
         #                 CUSTOMER ORDER TO PRODUCE (NOT DELIVERED)
-        # =====================================================================
+        # ==============================================================================================================
         block = 'OC (not delivered)'
         # XXX Note: used only for manage OC remain:
         #    OC - B if B > Del.
@@ -728,8 +727,7 @@ class MrpProduction(orm.Model):
                         ))
                     continue
 
-                (remain, not_delivered) = \
-                    company_pool.mrp_order_line_to_produce_assigned(line)
+                (remain, not_delivered) = company_pool.mrp_order_line_to_produce_assigned(line)
                 # company_pool.mrp_order_line_to_produce(line)
 
                 # --------------------------------
@@ -752,8 +750,7 @@ class MrpProduction(orm.Model):
                             '', 0,  # +MM
                             comp_remain,  # -OC
                             0, 'OC DIRECT SALE HW SO COMPONENT UNLOAD',
-                            comp.category_id.name if comp.category_id else \
-                            'NO CATEGORY',
+                            comp.category_id.name if comp.category_id else 'NO CATEGORY',
                             ))
 
                         # Add extra part for keep HW in fabric report:
@@ -894,9 +891,9 @@ class MrpProduction(orm.Model):
                     else:
                         continue  # no case jump
 
-        # =====================================================================
+        # ==============================================================================================================
         #                  UNLOAD FOR PRODUCTION MRP ORDER
-        # =====================================================================
+        # ==============================================================================================================
         block = 'MRP (unload component prod.)'
         # XXX Note: used only for manage OC remain:
 
@@ -950,8 +947,7 @@ class MrpProduction(orm.Model):
                     comp_qty = qty * comp.product_qty
 
                     # Check placehoder:
-                    if has_mandatory_placeholder(
-                            product_code, comp.product_id):  # bom_alternative?
+                    if has_mandatory_placeholder(product_code, comp.product_id):  # bom_alternative?
                         write_xls_line('move', (
                             block, 'NOT USED', order.name, '', date,
                             pos, product_code,
@@ -972,8 +968,7 @@ class MrpProduction(orm.Model):
                             comp_code,  # MP
                             '', -comp_qty,  # -MM
                             0, 0, 'MRP COMPONENT UNLOAD (ADD in TSCAR)',
-                            comp.category_id.name if comp.category_id else \
-                            'NO CATEGORY',
+                            comp.category_id.name if comp.category_id else 'NO CATEGORY',
                             ))
                         continue
                     else:
@@ -983,8 +978,7 @@ class MrpProduction(orm.Model):
                             comp_code,  # MP
                             '', -comp_qty,  # -MM
                             0, 0, 'MRP COMPONENT NOT IN LIST',
-                            comp.category_id.name if comp.category_id \
-                            else 'NO CATEGORY',
+                            comp.category_id.name if comp.category_id else 'NO CATEGORY',
                             ))
                         continue
 

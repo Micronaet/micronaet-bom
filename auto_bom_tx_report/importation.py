@@ -257,169 +257,176 @@ class PurchaseOrderXLSX(orm.Model):
             jump_empty = True
             error = ''
             for row in range(row_start, WS.nrows):
-                if jump_empty:  # Jump only first line
-                    jump_empty = False
-                    continue
-
-                pos += 1
-                if pos == 1:
-                    # ---------------------------------------------------------
-                    # Read product code:
-                    # ---------------------------------------------------------
-                    default_code = WS.cell(row, 0).value
-                    default_code = WS.cell(row, 0).value
-                    _logger.info('Find material: %s' % default_code)
-
-                    product_id = False
-
-                    # Manage code error:
-                    if not default_code:
-                        _logger.error('No material code')
-                        error += 'Riga: %s > No codice materiale\n' % row
+                try:
+                    if jump_empty:  # Jump only first line
+                        jump_empty = False
                         continue
 
-                    # Search product:
-                    product_ids = product_pool.search(cr, uid, [
-                        ('default_code', '=', default_code)
-                        ], context=context)
+                    pos += 1
+                    if pos == 1:
+                        # ---------------------------------------------------------
+                        # Read product code:
+                        # ---------------------------------------------------------
+                        default_code = WS.cell(row, 0).value
+                        _logger.info('Find material: %s' % default_code)
 
-                    # Manage product error:
-                    if not product_ids:
-                        _logger.error(
-                            'No product with code: %s' % default_code)
-                        # FATAL ERROR (maybe file not in correct format, raise)
-                        # raise osv.except_osv(
-                        #    _('Errore controllare anche il formato del file'),
-                        #    _('Non trovato il codice prodotto: %s' % (
-                        #        default_code)),
-                        #    )
-                        error += 'Riga: %s > No prodotto: %s\n' % (
-                            row, default_code)
-                        continue
+                        product_id = False
 
-                    # TODO manage warning more than one product
-                    elif len(product_ids) > 1:
-                        _logger.error('More material code: %s' % default_code)
-                        error += 'Riga: %s > Codice doppio: %s\n' % (
-                            row, default_code)
-                        pass  # todo multi code
-
-                    product_id = product_ids[0]
-                    product_proxy = product_pool.browse(
-                        cr, uid, product_id, context=context)
-
-                    # ---------------------------------------------------------
-                    # Search supplier:
-                    # ---------------------------------------------------------
-                    # 1. Procurements:
-                    if product_proxy.seller_ids:
-                        partner_id = product_proxy.seller_ids[0].name.id
-
-                    # 2. First supplier
-                    elif product_proxy.first_supplier_id:
-                        partner_id = product_proxy.first_supplier_id.id
-                    else:
-                        partner_id = False
-
-                elif pos == 5:  # extra data update:
-                    extra_data = {}
-
-                    # 17. Lead time:
-                    leadtime = WS.cell(row, 17).value
-                    try:
-                        leadtime = int(leadtime)
-                        extra_data['leadtime'] = leadtime
-                    except:
-                        pass
-
-                    # 18. Lot
-                    purchase_lot_block = WS.cell(row, 18).value
-                    try:
-                        purchase_lot_block = (purchase_lot_block)
-                        extra_data['purchase_lot_block'] = purchase_lot_block
-                    except:
-                        pass
-
-                    # 19. Inventory category:
-                    inventory_category_id = inventory_db.get(
-                        WS.cell(row, 19).value, False)
-                    if inventory_category_id:
-                        extra_data['inventory_category_id'] = \
-                            inventory_category_id
-
-                    # 20. Status
-                    obsolete_text = (WS.cell(row, 20).value or '').upper()
-                    if obsolete_text:
-                        if obsolete_text in 'O':
-                            extra_data['status'] = 'obsolete'
-                        elif obsolete_text in 'K':
-                            extra_data['status'] = 'kurtz'
-                        elif obsolete_text in 'C':
-                            extra_data['status'] = 'catalog'
-                        elif obsolete_text in 'U':
-                            extra_data['status'] = 'exit'
-                        elif obsolete_text in 'A':
-                            extra_data['status'] = 'used'
-                        else:
-                            _logger.warning(
-                                'Obsolete text not used: %s' % obsolete_text)
-
-                    # 21. Minimum stock:
-                    minimum_qty = WS.cell(row, 21).value
-                    if type(minimum_qty) in (float, int):
-                        extra_data['report_minimum_qty'] = minimum_qty
-
-                    # Note
-                    report_note = WS.cell(row, 22).value
-                    if report_note:
-                        extra_data['report_note'] = report_note
-
-                    if extra_data:
-                        _logger.info('Updating extra data: %s' % default_code)
-                        product_pool.write(
-                            cr, uid, [product_id], extra_data, context=context)
-
-                elif pos == 6:  # order qty
-                    # ---------------------------------------------------------
-                    # Read quantity and get deadline:
-                    # ---------------------------------------------------------
-                    for col in range(2, 14):
-                        quantity = WS.cell(row, col).value
-
-                        try:
-                            # TODO replace . on , ?
-                            quantity = float(quantity)
-                        except:
-                            _logger.warning(
-                                'Problem convert float / empty: %s' % quantity)
-                            quantity = 0.0
-
-                        if not quantity:
+                        # Manage code error:
+                        if not default_code:
+                            _logger.error('No material code')
+                            error += 'Riga: %s > No codice materiale\n' % row
                             continue
 
-                        month = month_db[col]
-                        day = '01'  # TODO Parameterize (wizard data)
-                        if month in ['09', '10', '11', '12']:
-                            year = year_a
+                        # Search product:
+                        product_ids = product_pool.search(cr, uid, [
+                            ('default_code', '=', default_code)
+                            ], context=context)
+
+                        # Manage product error:
+                        if not product_ids:
+                            _logger.error(
+                                'No product with code: %s' % default_code)
+                            # FATAL ERROR (maybe file not in correct format, raise)
+                            # raise osv.except_osv(
+                            #    _('Errore controllare anche il formato del file'),
+                            #    _('Non trovato il codice prodotto: %s' % (
+                            #        default_code)),
+                            #    )
+                            error += 'Riga: %s > No prodotto: %s\n' % (
+                                row, default_code)
+                            continue
+
+                        # TODO manage warning more than one product
+                        elif len(product_ids) > 1:
+                            _logger.error('More material code: %s' % default_code)
+                            error += 'Riga: %s > Codice doppio: %s\n' % (
+                                row, default_code)
+                            pass  # todo multi code
+
+                        product_id = product_ids[0]
+                        product_proxy = product_pool.browse(
+                            cr, uid, product_id, context=context)
+
+                        # ---------------------------------------------------------
+                        # Search supplier:
+                        # ---------------------------------------------------------
+                        # 1. Procurements:
+                        if product_proxy.seller_ids:
+                            partner_id = product_proxy.seller_ids[0].name.id
+
+                        # 2. First supplier
+                        elif product_proxy.first_supplier_id:
+                            partner_id = product_proxy.first_supplier_id.id
                         else:
-                            year = year_b
+                            partner_id = False
 
-                        # Note: Deadline minimum today!
-                        deadline = '%s-%s-%s' % (year, month, day)
-                        if deadline < today:
-                            deadline = today
+                    elif pos == 5:  # extra data update:
+                        extra_data = {}
 
-                        line_pool.create(cr, uid, {
-                            'xlsx_id': ids[0],
-                            'product_id': product_id,
-                            'partner_id': partner_id,
-                            'quantity': quantity,
-                            'deadline': deadline,
-                            }, context=context)
+                        # 17. Lead time:
+                        leadtime = WS.cell(row, 17).value
+                        try:
+                            leadtime = int(leadtime)
+                            extra_data['leadtime'] = leadtime
+                        except:
+                            pass
 
-                elif pos in (7, 8) and not WS.cell(row, 0).value:
-                    _logger.warning('Reset pos, row: %s' % row)
-                    pos = -1
+                        # 18. Lot
+                        purchase_lot_block = WS.cell(row, 18).value
+                        try:
+                            purchase_lot_block = (purchase_lot_block)
+                            extra_data['purchase_lot_block'] = purchase_lot_block
+                        except:
+                            pass
+
+                        # 19. Inventory category:
+                        inventory_category_id = inventory_db.get(
+                            WS.cell(row, 19).value, False)
+                        if inventory_category_id:
+                            extra_data['inventory_category_id'] = \
+                                inventory_category_id
+
+                        # 20. Status
+                        obsolete_text = (WS.cell(row, 20).value or '').upper()
+                        if obsolete_text:
+                            if obsolete_text in 'O':
+                                extra_data['status'] = 'obsolete'
+                            elif obsolete_text in 'K':
+                                extra_data['status'] = 'kurtz'
+                            elif obsolete_text in 'C':
+                                extra_data['status'] = 'catalog'
+                            elif obsolete_text in 'U':
+                                extra_data['status'] = 'exit'
+                            elif obsolete_text in 'A':
+                                extra_data['status'] = 'used'
+                            else:
+                                _logger.warning(
+                                    'Obsolete text not used: %s' % obsolete_text)
+
+                        # 21. Minimum stock:
+                        minimum_qty = WS.cell(row, 21).value
+                        if type(minimum_qty) in (float, int):
+                            extra_data['report_minimum_qty'] = minimum_qty
+
+                        # Note
+                        report_note = WS.cell(row, 22).value
+                        if report_note:
+                            extra_data['report_note'] = report_note
+
+                        if extra_data:
+                            _logger.info('Updating extra data: %s' % default_code)
+                            product_pool.write(
+                                cr, uid, [product_id], extra_data, context=context)
+
+                    elif pos == 6:  # order qty
+                        # ---------------------------------------------------------
+                        # Read quantity and get deadline:
+                        # ---------------------------------------------------------
+                        for col in range(2, 14):
+                            quantity = WS.cell(row, col).value
+
+                            try:
+                                # TODO replace . on , ?
+                                quantity = float(quantity)
+                            except:
+                                _logger.warning(
+                                    'Problem convert float / empty: %s' % quantity)
+                                quantity = 0.0
+
+                            if not quantity:
+                                continue
+
+                            month = month_db[col]
+                            day = '01'  # TODO Parameterize (wizard data)
+                            if month in ['09', '10', '11', '12']:
+                                year = year_a
+                            else:
+                                year = year_b
+
+                            # Note: Deadline minimum today!
+                            deadline = '%s-%s-%s' % (year, month, day)
+                            if deadline < today:
+                                deadline = today
+
+                            line_pool.create(cr, uid, {
+                                'xlsx_id': ids[0],
+                                'product_id': product_id,
+                                'partner_id': partner_id,
+                                'quantity': quantity,
+                                'deadline': deadline,
+                                }, context=context)
+
+                    elif pos in (7, 8) and not WS.cell(row, 0).value:
+                        _logger.warning('Reset pos, row: %s' % row)
+                        pos = -1
+                except:
+                    raise osv.except_osv(
+                        _('Errore formato foglio'),
+                        _('Foglio {} - riga {}: Errore leggendo i dati presenti:\n{}'.format(
+                            ws_name, row, sys.exc_info()
+                        )),
+                    )
 
         # Update status of import record
         _logger.info('Imported: %s' % filename)
